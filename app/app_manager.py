@@ -39,7 +39,8 @@ class App:
         self.language_manager = services.language_manager
         self.record_manager = services.recording_manager
 
-        self.is_web_mode = False
+        self.is_web_mode = bool(page.web)
+        self.is_mobile = bool(page.web and (page.width or 1024) < 768)
         self.auth_manager = None
         self.current_username = None
         self.content_area = ft.Column(
@@ -75,6 +76,7 @@ class App:
                 self.snack_bar_area,
             ],
         )
+        self.complete_page = ft.Column(expand=True, spacing=0, controls=[self.complete_page])
         self.snack_bar = ShowSnackBar(self)
         self.subprocess_start_up_info = services.subprocess_start_up_info
         self.shutdown_manager = ScheduledShutdownManager(self)
@@ -163,7 +165,9 @@ class App:
             "about": self.about,
         }
 
-    async def switch_page(self, page_name):
+    async def switch_page(self, page_name, force=False):
+        if self.current_page is self.pages.get(page_name) and not force:
+            return
         if self._loading_page:
             return
         self._loading_page = True
@@ -173,6 +177,11 @@ class App:
             if page := self.pages.get(page_name):
                 await self.settings.is_changed()
                 self.current_page = page
+                bottom = getattr(self, "bottom_navigation", None)
+                if self.is_mobile and bottom is not None:
+                    names = ("home", "recordings", "settings", "storage", "about")
+                    if page_name in names:
+                        bottom.selected_index = names.index(page_name)
                 rail = getattr(self.left_navigation_menu, "rail", None)
                 if rail is not None:
                     rail.select_page(page_name)
@@ -210,6 +219,10 @@ class App:
             check_interval = self.update_checker.update_config["check_interval"]
 
             if current_time - last_check_time >= check_interval:
+                claimed = getattr(self.services, "_last_update_check_started", 0)
+                if current_time - claimed < check_interval:
+                    return
+                self.services._last_update_check_started = current_time
                 update_info = await self.update_checker.check_for_updates()
                 self.settings.user_config["last_update_check"] = current_time
                 await self.config_manager.save_user_config(self.settings.user_config)

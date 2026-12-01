@@ -5,6 +5,15 @@ import flet as ft
 from .theme import create_dark_theme, create_light_theme
 
 
+def configure_page_fonts(page):
+    font = "AlibabaPuHuiTi Light Mac" if sys.platform == "darwin" else "AlibabaPuHuiTi Light"
+    page.fonts = {
+        "AlibabaPuHuiTi Light": "/fonts/AlibabaPuHuiTi-2/AlibabaPuHuiTi-2-45-Light.otf",
+        "AlibabaPuHuiTi Light Mac": "/fonts/AlibabaPuHuiTi-2/AlibabaPuHuiTi-2-45-Light-Mac.otf",
+    }
+    return font
+
+
 class ThemeManager:
     def __init__(self, app):
         self.page = app.page
@@ -17,15 +26,7 @@ class ThemeManager:
 
     def init_fonts(self):
         """Initialize fonts for the application."""
-        custom_font = "AlibabaPuHuiTi Light"
-        if sys.platform == "darwin":
-            custom_font = "AlibabaPuHuiTi Light Mac"
-
-        self.page.fonts = {
-            "AlibabaPuHuiTi Light": "/fonts/AlibabaPuHuiTi-2/AlibabaPuHuiTi-2-45-Light.otf",
-            "AlibabaPuHuiTi Light Mac": "/fonts/AlibabaPuHuiTi-2/AlibabaPuHuiTi-2-45-Light-Mac.otf",
-        }
-        self.custom_font = custom_font
+        self.custom_font = configure_page_fonts(self.page)
 
     async def apply_initial_theme(self):
         """Apply initial theme based on saved settings or default to light theme."""

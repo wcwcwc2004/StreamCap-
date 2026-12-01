@@ -2,6 +2,7 @@ import argparse
 import multiprocessing
 import os
 from collections.abc import Callable
+from types import SimpleNamespace
 
 import flet as ft
 from dotenv import load_dotenv
@@ -15,7 +16,7 @@ from app.core.runtime.paths import prepend_user_bin_dirs, resource_dir
 from app.lifecycle.app_close_handler import handle_app_close
 from app.lifecycle.tray_manager import TrayManager
 from app.ui.components.common.save_progress_overlay import SaveProgressOverlay
-from app.ui.layout.responsive_layout import setup_responsive_layout
+from app.ui.layout.responsive_layout import is_mobile_device, setup_responsive_layout
 from app.ui.views.login_view import LoginPage
 from app.utils.logger import logger
 
@@ -121,11 +122,28 @@ def handle_disconnect(page: ft.Page, app: App) -> Callable:
     return disconnect
 
 
+def handle_connect(page: ft.Page, app: App) -> Callable:
+    async def reconnect(_):
+        page.pubsub.unsubscribe_all()
+        app.recordings.pubsub_subscribe()
+        app.services.register_ui_bridge(app)
+        setup_responsive_layout(page, app)
+        if app.current_page is not None:
+            await app.switch_page(app.current_page.page_name, force=True)
+        page.update()
+
+    return reconnect
+
+
 def handle_page_resize(page: ft.Page, app: App) -> Callable:
     """handle page resize"""
 
-    def on_resize(_: ft.ControlEvent) -> None:
-        setup_responsive_layout(page, app)
+    async def on_resize(_: ft.ControlEvent) -> None:
+        changed = setup_responsive_layout(page, app)
+        if changed and app.current_page is not None:
+            await app.switch_page(app.current_page.page_name, force=True)
+        elif app.current_page is app.recordings:
+            await app.recordings.recalculate_grid_columns()
         page.update()
 
     return on_resize
@@ -135,10 +153,33 @@ async def main(page: ft.Page) -> None:
     page.title = "StreamCap"
 
     _services = BackendServices.get()
+    auth_manager = None
+    username = "admin"
+    if page.web:
+        auth_manager = AuthManager(SimpleNamespace(
+            config_manager=_services.config_manager,
+            language_manager=_services.language_manager,
+        ))
+        await auth_manager.initialize()
+        login_required = _services.config_manager.get_config_value("login_required", False)
+        if login_required:
+            token = await page.shared_preferences.get("session_token")
+            if not token or not auth_manager.validate_session(token):
+                async def on_login_success(_token):
+                    page.controls.clear()
+                    await main(page)
+
+                login_page = LoginPage(page, auth_manager, on_login_success)
+                page.on_resize = login_page.on_resize
+                page.add(login_page.get_view())
+                return
+            username = auth_manager.active_sessions[token]["username"]
     app = App(page, services=_services)
+    app.auth_manager = auth_manager
+    app.current_username = username
     page.data = app
     app.is_web_mode = page.web
-    app.is_mobile = False
+    app.is_mobile = bool(page.web and is_mobile_device(page))
     await setup_desktop_window(page, app)
 
     if not page.web:
@@ -162,10 +203,11 @@ async def main(page: ft.Page) -> None:
             setup_responsive_layout(page, app)
             page.on_resize = handle_page_resize(page, app)
             page.on_disconnect = handle_disconnect(page, app)
+            page.on_connect = handle_connect(page, app)
 
         page.add(app.complete_page)
 
-        page.on_route_change = handle_route_change(page, app)
+        route_handler = handle_route_change(page, app)
         page.window.prevent_close = True
         page.window.on_event = handle_window_event(page, app, save_progress_overlay)
         if page.web:
@@ -193,37 +235,9 @@ async def main(page: ft.Page) -> None:
             logger.info(f"Restored last route: {last_route}")
             await page.push_route(last_route)
 
-        if page.web:
-            page.run_task(app.switch_page, page.route[1:])
-
-    if page.web:
-        auth_manager = AuthManager(app)
-        app.auth_manager = auth_manager
-        await auth_manager.initialize()
-
-        login_required = app.settings.get_config_value("login_required", False)
-
-        if login_required:
-            session_token = await page.shared_preferences.get("session_token")
-            if not session_token or not auth_manager.validate_session(session_token):
-
-                async def on_login_success(token):
-                    _session_info = auth_manager.active_sessions.get(token, {})
-                    app.current_username = _session_info.get("username")
-
-                    page.controls.clear()
-                    await load_app()
-
-                page.controls.clear()
-
-                login_page = LoginPage(page, auth_manager, on_login_success)
-                page.add(login_page.get_view())
-                return
-            else:
-                session_info = auth_manager.active_sessions.get(session_token, {})
-                app.current_username = session_info.get("username")
-        else:
-            app.current_username = "admin"
+        initial_page = get_route_handler().get(page.route, "home")
+        await app.switch_page(initial_page)
+        page.on_route_change = route_handler
 
     await load_app()
 
@@ -250,15 +264,18 @@ if __name__ == "__main__":
     if is_web:
         services.start_background_loop()
         logger.debug("Running in web mode on http://" + args.host + ":" + str(args.port))
-        ft.run(
+        import uvicorn
+        from starlette.middleware.gzip import GZipMiddleware
+
+        web_app = ft.run(
             main=main,
-            view=ft.AppView.WEB_BROWSER,
-            host=args.host,
-            port=args.port,
+            export_asgi_app=True,
             assets_dir=assets_dir,
             web_renderer=ft.WebRenderer.CANVAS_KIT,
             no_cdn=True,
         )
+        web_app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=4)
+        uvicorn.run(web_app, host=args.host, port=args.port)
     else:
         setup_bundled_flet_view()
         patch_macos_flet_launcher()

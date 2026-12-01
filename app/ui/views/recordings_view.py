@@ -18,7 +18,7 @@ class RecordingsPage(PageBase):
     CARD_MIN_WIDTH = 320
     MOBILE_CARD_MIN_WIDTH = 250
     CARD_ASPECT_RATIO = 2.55
-    MOBILE_CARD_ASPECT_RATIO = 2.3
+    MOBILE_CARD_ASPECT_RATIO = 1.85
 
     def __init__(self, app):
         super().__init__(app)
@@ -76,7 +76,8 @@ class RecordingsPage(PageBase):
             await self.recalculate_grid_columns()
 
         self.page.on_keyboard_event = self.on_keyboard
-        self.page.on_resize = self.update_grid_layout
+        if not self.page.web:
+            self.page.on_resize = self.update_grid_layout
 
     def pubsub_subscribe(self):
         self.app.page.pubsub.subscribe_topic("add", self.subscribe_add_cards)
@@ -179,7 +180,7 @@ class RecordingsPage(PageBase):
                 ],
                 alignment=ft.MainAxisAlignment.START,
                 spacing=2,
-                scroll=ft.ScrollMode.HIDDEN,
+                wrap=True,
             )
 
             return ft.Column(
@@ -301,7 +302,7 @@ class RecordingsPage(PageBase):
                 alignment=ft.MainAxisAlignment.START,
                 spacing=3,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                scroll=ft.ScrollMode.HIDDEN,
+                wrap=True,
             )
 
             platform_filter_row = ft.Row(
@@ -702,6 +703,8 @@ class RecordingsPage(PageBase):
     def get_grid_runs_count(self):
         column_width = self.MOBILE_CARD_MIN_WIDTH if self.app.is_mobile else self.CARD_MIN_WIDTH
         available_width = self.get_grid_available_width()
+        if self.app.is_mobile:
+            return 1
         return max(1, int(available_width / column_width))
 
     def get_grid_child_aspect_ratio(self):
@@ -720,9 +723,8 @@ class RecordingsPage(PageBase):
 
             grid_view.child_aspect_ratio = child_aspect_ratio
 
-            if self.app.is_mobile:
-                grid_view.spacing = 5
-                grid_view.run_spacing = 5
+            grid_view.spacing = 5 if self.app.is_mobile else 10
+            grid_view.run_spacing = 5 if self.app.is_mobile else 10
 
             grid_view.update()
 

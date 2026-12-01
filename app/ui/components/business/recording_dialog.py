@@ -26,6 +26,8 @@ class RecordingDialog:
     async def show_dialog(self):
         """Show a dialog for adding or editing a recording."""
         initial_values = self.recording.to_dict() if self.recording else {}
+        dialog_width = min(500, max(200, (self.page.width or 580) - 80))
+        dialog_height = min(500, max(220, (self.page.height or 800) - 240))
 
         config = RecordingConfig(initial_values, self.app.settings.user_config)
         default_record_format = config.get_value("record_format", "video_format", VideoFormat.TS).upper()
@@ -114,7 +116,7 @@ class RecordingDialog:
             filled=False,
             keyboard_type=ft.KeyboardType.NUMBER,
             value=str(default_video_bitrate) if default_video_bitrate else "",
-            width=500,
+            width=dialog_width,
             visible=default_record_type == "video",
         )
 
@@ -132,12 +134,12 @@ class RecordingDialog:
         )
 
         if self.app.is_mobile:
-            media_type_dropdown.width = 500
-            record_format_field.width = 500
-            flv_use_direct_download_dropdown.width = 500
-            quality_dropdown.width = 500
-            format_row = ft.Column([media_type_dropdown, record_format_field], expand=True)
-            quality_row = ft.Column([quality_dropdown, flv_use_direct_download_dropdown], expand=True)
+            media_type_dropdown.width = dialog_width
+            record_format_field.width = dialog_width
+            flv_use_direct_download_dropdown.width = dialog_width
+            quality_dropdown.width = dialog_width
+            format_row = ft.Column([media_type_dropdown, record_format_field])
+            quality_row = ft.Column([quality_dropdown, flv_use_direct_download_dropdown])
         else:
             format_row = ft.Row([media_type_dropdown, record_format_field], expand=True)
             quality_row = ft.Row([quality_dropdown, flv_use_direct_download_dropdown], expand=True)
@@ -166,7 +168,7 @@ class RecordingDialog:
             filled=False,
             value=self._["yes"] if segment_record else self._["no"],
             on_select=on_segment_setting_change,
-            width=500,
+            width=dialog_width,
         )
 
         segment_input = ft.TextField(
@@ -262,7 +264,7 @@ class RecordingDialog:
             filled=False,
             value="true" if scheduled_recording else "false",
             on_select=on_scheduled_setting_change,
-            width=500,
+            width=dialog_width,
         )
 
         time_rows = []
@@ -287,7 +289,7 @@ class RecordingDialog:
             border_radius=5,
             filled=False,
             value="true" if message_push_enabled else "false",
-            width=500,
+            width=dialog_width,
         )
 
         no_record_dropdown = ft.Dropdown(
@@ -299,7 +301,7 @@ class RecordingDialog:
             border_radius=5,
             filled=False,
             value="true" if only_notify_no_record else "false",
-            width=500,
+            width=dialog_width,
         )
 
         hint_text_dict = {
@@ -367,7 +369,7 @@ class RecordingDialog:
                         expand=True,
                     ),
                 ],
-                height=500,
+                height=dialog_height,
                 expand=True,
             ),
             length=2,
@@ -548,7 +550,7 @@ class RecordingDialog:
                     close_button,
                 ],
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                width=500,
+                width=dialog_width,
             ),
             content=tabs,
             actions=[

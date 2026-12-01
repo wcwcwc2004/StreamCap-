@@ -41,7 +41,7 @@ class StoragePage(BasePage):
             selectable=True,
         )
         self.file_list = ft.ListView(expand=True, spacing=2, padding=10)
-        self.content = ft.Column(controls=[self.path_display, self.file_list])
+        self.content = ft.Column(controls=[self.path_display, self.file_list], expand=True)
         self.app.content_area.controls = [self.content]
         self.app.content_area.update()
 

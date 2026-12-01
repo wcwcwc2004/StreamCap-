@@ -46,8 +46,8 @@ class HomePage(PageBase):
 
         logo = ft.Image(
             src=logo_path,
-            width=120,
-            height=120,
+            width=72 if self.app.is_mobile else 120,
+            height=72 if self.app.is_mobile else 120,
             fit=ft.BoxFit.CONTAIN,
         )
 
@@ -64,11 +64,11 @@ class HomePage(PageBase):
                     ft.Container(
                         content=logo,
                         alignment=ft.alignment.Alignment.CENTER,
-                        margin=ft.Margin.only(top=30, bottom=10),
+                        margin=ft.Margin.only(top=16 if self.app.is_mobile else 30, bottom=10),
                     ),
                     ft.Text(
                         f"{greeting}，{self._['welcome']}",
-                        size=32,
+                        size=24 if self.app.is_mobile else 32,
                         weight=ft.FontWeight.BOLD,
                         text_align=ft.TextAlign.CENTER,
                     ),
@@ -98,9 +98,9 @@ class HomePage(PageBase):
         )
 
     def create_quick_action_area(self):
-        is_mobile = self.app.is_mobile or self.page.width < 600
+        is_mobile = self.app.is_mobile or (self.page.width or 1024) < 600
 
-        button_width = 150 if is_mobile else 180
+        button_width = min(150, max(110, ((self.page.width or 390) - 40) / 2)) if is_mobile else 180
         button_height = 50 if is_mobile else 60
         button_spacing = 10 if is_mobile else 20
 

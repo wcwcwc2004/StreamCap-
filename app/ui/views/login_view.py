@@ -4,6 +4,8 @@ import flet as ft
 
 from ...auth.auth_manager import AuthManager
 from ...utils.logger import logger
+from ..themes.theme import create_light_theme
+from ..themes.theme_manager import configure_page_fonts
 
 
 class LoginPage:
@@ -11,6 +13,8 @@ class LoginPage:
         self.page = page
         self.auth_manager = auth_manager
         self.on_login_success = on_login_success
+        self.page.theme = create_light_theme(configure_page_fonts(page))
+        self.page.theme_mode = ft.ThemeMode.LIGHT
 
         app = auth_manager.app
         language = app.language_manager.language
@@ -47,6 +51,7 @@ class LoginPage:
             label_style=ft.TextStyle(color="#666666"),
         )
 
+        self.password_field.on_submit = self.handle_login
         self.login_button = ft.Button(
             content=self._["login_button"],
             width=320,
@@ -121,7 +126,7 @@ class LoginPage:
         self.login_card = ft.Container(
             content=login_card_content,
             width=400,
-            height=600,
+            height=None,
             padding=30,
             bgcolor=ft.Colors.WHITE,
             border_radius=12,
@@ -138,7 +143,28 @@ class LoginPage:
             alignment=ft.alignment.Alignment.CENTER,
             expand=True,
             bgcolor="#f0f2f5",
+            padding=12,
         )
+        self.login_scroll = ft.Column(
+            [self.main_view],
+            expand=True,
+            scroll=ft.ScrollMode.AUTO,
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+        )
+        self.apply_layout()
+
+    def apply_layout(self):
+        width = max(240, min(400, (self.page.width or 424) - 24))
+        self.login_card.width = width
+        self.login_card.padding = 20 if width < 360 else 30
+        field_width = max(160, width - 2 * self.login_card.padding)
+        for control in (self.username_field, self.password_field, self.login_button):
+            control.width = field_width
+        self.main_view.expand = False
+
+    def on_resize(self, _):
+        self.apply_layout()
+        self.page.update()
 
     async def handle_login(self, e):
         username = self.username_field.value
@@ -177,4 +203,4 @@ class LoginPage:
         self.page.update()
 
     def get_view(self) -> ft.Control:
-        return self.main_view
+        return self.login_scroll

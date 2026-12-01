@@ -73,7 +73,7 @@ class SettingsPage(PageBase):
         settings_tabs = ft.Tabs(
             content=ft.Column(
                 [
-                    ft.TabBar(tabs=tab_labels),
+                    ft.TabBar(tabs=tab_labels, scrollable=True),
                     ft.TabBarView(controls=tab_contents, expand=True),
                 ],
                 expand=True,
@@ -1477,7 +1477,7 @@ class SettingsPage(PageBase):
         if self.app.is_mobile:
             if isinstance(control, (ft.Switch, ft.Checkbox, ft.IconButton)):
                 return ft.Row(
-                    [ft.Text(label), ft.Container(expand=True), control],
+                    [ft.Text(label, expand=True), control],
                     alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                     width=float("inf"),
@@ -1496,7 +1496,6 @@ class SettingsPage(PageBase):
                     ft.Container(
                         content=control,
                         margin=ft.Margin.only(top=5, bottom=10),
-                        expand=True,
                         width=float("inf"),
                     ),
                 ],
